@@ -22,6 +22,7 @@
 #include "tela.h"
 #include "config.h"   // Wi-Fi, cidade, pinos e demais ajustes
 #include "sensor.h"
+#include "medidor.h"
 
 // Valores usados quando o seu config.h for de uma versão anterior e não tiver estes ajustes.
 #ifndef PIN_I2C_SDA
@@ -45,6 +46,18 @@
 #ifndef MHZ_PROCESSADOR
 #define MHZ_PROCESSADOR 80     // 80 MHz basta para Wi-Fi e tela e gasta menos que 240
 #endif
+#ifndef POTENCIA_WIFI
+#define POTENCIA_WIFI WIFI_POWER_15dBm   // menos potência = picos de corrente menores (o HT7333 dá só 250 mA)
+#endif
+
+#ifndef PORCENTAGEM_RESERVA
+#define PORCENTAGEM_RESERVA 5  // carga que o MAX17048 ainda indica quando a estação desliga em BATERIA_MINIMA;
+                               // a tela mostra 0% nesse ponto
+#endif
+
+// Abaixo disto o pino da bateria é tratado como "sem bateria". Com o regulador HT7333 no 3V3,
+// a chave desligada e o USB do ESP plugado, o pino pode marcar uns 2,7 V vindos do próprio 3V3.
+const float TENSAO_SEM_BATERIA = 3.0f;
 
 
 class LGFX : public lgfx::LGFX_Device {
@@ -108,6 +121,8 @@ int      sinalWiFi = 0;              // força do sinal na última conexão, em 
 bool     preferirHttp = false;       // vira true se o HTTPS falhar e o HTTP simples funcionar
 SensoresCasa sensores;
 bool     temSensor = false;
+MedidorBateria medidor;              // módulo MAX17048 (opcional)
+bool     temMedidor = false;
 uint32_t ultimaLeituraSensor = 0;    // em millis()
 
 // Mostra na tela em que passo a estação está (só enquanto ainda não há dados para exibir).
@@ -117,8 +132,16 @@ void etapa(const char* titulo, const char* linha) {
 }
 
 // ----------------------- bateria -----------------------
+// Com o módulo MAX17048 no I2C, tensão e porcentagem vêm dele.
+// Sem o módulo, a tensão vem do divisor de resistores no PIN_BATERIA (se MEDIR_BATERIA for true).
 
+// Tensão da bateria em volts, ou NAN quando não há como medir.
 float lerTensaoBateria() {
+  if (temMedidor) {
+    float v = medidor.tensao();
+    if (!isnan(v)) return v;
+  }
+  if (!MEDIR_BATERIA) return NAN;
   uint32_t soma = 0;
   for (int i = 0; i < 16; ++i) {
     soma += analogReadMilliVolts(PIN_BATERIA);
@@ -127,8 +150,16 @@ float lerTensaoBateria() {
   return soma / 16.0f * DIVISOR_BATERIA / 1000.0f;
 }
 
-// Curva aproximada de uma célula de lítio, com 0% na tensão de desligamento.
+// Porcentagem mostrada na tela, com 0% no ponto em que a estação desliga.
 int porcentagemBateria(float v) {
+  if (temMedidor) {
+    float carga = medidor.porcentagem();
+    if (!isnan(carga)) {
+      int p = (int)lroundf((carga - PORCENTAGEM_RESERVA) * 100.0f / (100.0f - PORCENTAGEM_RESERVA));
+      return p < 0 ? 0 : (p > 100 ? 100 : p);
+    }
+  }
+  // Sem o módulo: curva aproximada de uma célula de lítio pela tensão.
   static const float V[] = { 3.50f, 3.62f, 3.70f, 3.75f, 3.79f, 3.83f, 3.88f, 3.94f, 4.00f, 4.08f, 4.17f };
   if (v <= V[0]) return 0;
   for (int i = 1; i <= 10; ++i) {
@@ -156,7 +187,7 @@ void dormirPorBateriaFraca(bool telaLigada) {
 void verificarBateria() {
   static int leiturasBaixas = 0;
   float v = lerTensaoBateria();
-  if (v < 2.5f) {            // nada ligado no pino (ou chave da bateria desligada)
+  if (isnan(v) || v < TENSAO_SEM_BATERIA) {   // sem medição, nada ligado no pino ou chave desligada
     bateria = -1;
     leiturasBaixas = 0;
     return;
@@ -185,9 +216,12 @@ bool conectarWiFi() {
   if (WiFi.status() == WL_CONNECTED) return true;
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_NOME, WIFI_SENHA);
+  WiFi.setTxPower(POTENCIA_WIFI);
   uint32_t inicio = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - inicio < 20000) delay(250);
-  return WiFi.status() == WL_CONNECTED;
+  if (WiFi.status() != WL_CONNECTED) return false;
+  WiFi.setTxPower(POTENCIA_WIFI);   // de novo: garante o limite também durante os downloads
+  return true;
 }
 
 void desligarWiFi() {
@@ -376,12 +410,16 @@ void setup() {
   pinMode(PIN_BL, OUTPUT);      // luz de fundo apagada até a tela estar pronta
   digitalWrite(PIN_BL, LOW);
 
+  // I2C do sensor de ambiente e do medidor de bateria (os dois são opcionais).
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 100000);
+  temMedidor = medidor.iniciar();
+
   // Antes de acender qualquer coisa: se a bateria ainda está fraca, volta a dormir.
-  if (MEDIR_BATERIA) {
+  {
     float v = lerTensaoBateria();
     bool acordouDoSono = (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER);
     float limite = acordouDoSono ? BATERIA_MINIMA + 0.20f : BATERIA_MINIMA;
-    if (v >= 2.5f && v < limite) dormirPorBateriaFraca(false);
+    if (!isnan(v) && v >= TENSAO_SEM_BATERIA && v < limite) dormirPorBateriaFraca(false);
   }
   gpio_hold_dis((gpio_num_t)PIN_BL);
   gpio_deep_sleep_hold_dis();
@@ -412,11 +450,11 @@ void setup() {
   }
   if (motivoReinicio[0]) Serial.println(motivoReinicio);
 
-  temSensor = sensores.iniciar(PIN_I2C_SDA, PIN_I2C_SCL);
-  Serial.printf("Sensor AHT20: %s | BMP280: %s\n", sensores.temAHT() ? "ok" : "nao encontrado",
-                sensores.temBMP() ? "ok" : "nao encontrado");
+  temSensor = sensores.iniciar();
+  Serial.printf("Sensor AHT20: %s | BMP280: %s | MAX17048: %s\n", sensores.temAHT() ? "ok" : "nao encontrado",
+                sensores.temBMP() ? "ok" : "nao encontrado", temMedidor ? "ok" : "nao encontrado");
 
-  if (MEDIR_BATERIA) verificarBateria();
+  verificarBateria();
   atualizar();
 }
 
@@ -424,7 +462,7 @@ void loop() {
   static uint32_t ultimaBateria = 0;
   uint32_t agora = millis();
 
-  if (MEDIR_BATERIA && agora - ultimaBateria >= 30000) {
+  if (agora - ultimaBateria >= 30000) {
     ultimaBateria = agora;
     verificarBateria();
   }
