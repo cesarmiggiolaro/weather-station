@@ -43,8 +43,8 @@
 #ifndef HORA_BRILHO_40
 #define HORA_BRILHO_40 20      // a partir desta hora: 40% do brilho do dia (até HORA_INICIO_NOITE)
 #endif
-#ifndef COR_HORA_NOITE
-#define COR_HORA_NOITE 0x5A6B82u  // cor da hora (0xRRGGBB) no período da noite, para não iluminar o quarto
+#ifndef COR_TEXTO_NOITE
+#define COR_TEXTO_NOITE 0x5A6B82u  // cor dos textos (0xRRGGBB) na tela da noite, para não iluminar o quarto
 #endif
 #ifndef MHZ_PROCESSADOR
 #define MHZ_PROCESSADOR 80     // 80 MHz basta para Wi-Fi e tela e gasta menos que 240
@@ -380,8 +380,8 @@ void redesenhar() {
   bool temHora = horaCerta && getLocalTime(&t, 0);
   lcd.setBrightness(temHora ? brilhoPara(t.tm_hour) : BRILHO_DIA);
   ultimoMinuto = temHora ? t.tm_min : -1;
-  uint32_t corHora = (temHora && ehNoite(t.tm_hour)) ? COR_HORA_NOITE : tela::BRANCO;
-  tela::principal(clima, temHora ? &t : nullptr, bateria, corHora);
+  if (temHora && ehNoite(t.tm_hour)) tela::principalNoite(clima, &t, bateria, COR_TEXTO_NOITE);
+  else tela::principal(clima, temHora ? &t : nullptr, bateria);
 }
 
 void atualizar() {

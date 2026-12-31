@@ -25,4 +25,4 @@ Porta sumiu (deep sleep)? Peça para segurar o botão 0, apertar RST e soltar o 
 - O repositório é público. `config.h` tem a senha do Wi-Fi: nunca faça commit dele nem mostre o conteúdo.
 - Não altere o `config.h` sem pedir. Ajuste novo ganha um valor padrão com `#ifndef` no `.ino`, para configs antigos continuarem compilando.
 - `build/` tem uma cópia do `config.h` e fica fora do Git. Edite os arquivos da raiz, nunca os de `build/`.
-- `fontes.h` é gerado e grande: não leia inteiro nem edite.
+- `fontes.h` e `fontes_noite.h` são gerados e grandes: não leia inteiros nem edite. O segundo sai de `ferramentas/gerar_fontes_noite.py`.
