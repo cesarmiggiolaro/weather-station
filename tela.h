@@ -315,16 +315,24 @@ inline void linhaData(const struct tm* agora, uint32_t cor) {
 }
 
 // Tempo agora numa linha: ícone pequeno, descrição, máxima e mínima. y = linha de base do texto.
-inline void linhaTempo(const Clima& c, int y, uint32_t corDescricao, uint32_t corTemp) {
+// Se a linha passar de "maximo" pixels, a descrição usa a fonte menor.
+inline void linhaTempo(const Clima& c, int y, uint32_t corDescricao, uint32_t corTemp, int maximo = LADO) {
   const char* desc = textoDoCodigo(c.codigo);
   char b[16], smax[12], smin[12];
   numero(b, sizeof(b), c.tmax, 0); snprintf(smax, sizeof(smax), "%s°", b);
   numero(b, sizeof(b), c.tmin, 0); snprintf(smin, sizeof(smin), "%s°", b);
   int ld = largura(desc, F17), lmax = largura(smax, F17), lmin = largura(smin, F17);
   int total = 44 + ld + 16 + (12 + lmax) + 10 + (12 + lmin);
+  Fonte* fonteDesc = &F17;
+  if (total > maximo) {
+    fonteDesc = &F13;
+    total -= ld;
+    ld = largura(desc, F13);
+    total += ld;
+  }
   int x = LADO / 2 - total / 2;
   iconeTempo(x + 20, y - 8, c.codigo, c.dia, 0.5f);
-  texto(desc, x + 44, y, F17, corDescricao);
+  texto(desc, x + 44, y, *fonteDesc, corDescricao);
   x += 44 + ld + 16;
   seta(x + 4, y - 6, true, VERMELHO);
   texto(smax, x + 12, y, F17, corTemp);
@@ -333,8 +341,8 @@ inline void linhaTempo(const Clima& c, int y, uint32_t corDescricao, uint32_t co
   texto(smin, x + 12, y, F17, corTemp);
 }
 
-// Rodapé: bateria e aviso de conexão.
-inline void rodape(const Clima& c, int bateria, uint32_t corTexto, uint32_t corAviso) {
+// Rodapé: bateria e aviso de conexão. y = linha de base do texto.
+inline void rodape(const Clima& c, int bateria, uint32_t corTexto, uint32_t corAviso, int y = 338) {
   char bb[12] = "";
   const char* aviso = c.semSinal ? "sem conexão" : "";
   int la = aviso[0] ? largura(aviso, F13) : 0, lBat = 0;
@@ -345,11 +353,11 @@ inline void rodape(const Clima& c, int bateria, uint32_t corTexto, uint32_t corA
   int totalRod = lBat + la + (lBat && la ? 10 : 0);
   int xr = LADO / 2 - totalRod / 2;
   if (lBat) {
-    iconeBateria(xr, 327, bateria);
-    texto(bb, xr + 31, 338, F13, corTexto);
+    iconeBateria(xr, y - 11, bateria);
+    texto(bb, xr + 31, y, F13, corTexto);
     xr += lBat + 10;
   }
-  if (la) texto(aviso, xr, 338, F13, corAviso);
+  if (la) texto(aviso, xr, y, F13, corAviso);
 }
 
 // Tela principal. "agora" pode ser nullptr (hora ainda não sincronizada).
@@ -403,7 +411,7 @@ inline void principal(const Clima& c, const struct tm* agora, int bateria) {
   });
 }
 
-// Tela da noite: hora maior, previsão e só a temperatura, com os textos na cor "cor" (escura).
+// Tela da noite: previsão, hora maior e só a temperatura, com os textos na cor "cor" (escura).
 inline void principalNoite(const Clima& c, const struct tm* agora, int bateria, uint32_t cor) {
   char b[16], casa[16], fora[16];
   bool comCasa = !isnan(c.casaTemp);
@@ -417,28 +425,27 @@ inline void principalNoite(const Clima& c, const struct tm* agora, int bateria, 
     fundo();
     linhaCidade(c, cor);
     linhaData(agora, cor);
-    texto(b, LADO / 2, 182, FHoraNoite, cor, textdatum_t::baseline_center);
-    linhaTempo(c, 235, cor, cor);
+    linhaTempo(c, 100, cor, cor, 295);   // lá em cima o círculo é mais estreito
+    texto(b, LADO / 2, 240, FHoraNoite, cor, textdatum_t::baseline_center);
 
-    // cartão da temperatura: casa em destaque e fora menor (sem sensor, só a de fora)
-    const int x = 68, y = 252, w = 224, h = 68;
-    cartao(x, y, w, h);
+    // temperatura, sem fundo: casa em destaque e fora menor (sem sensor, só a de fora)
     int lr = largura("Temperatura", F13), icone = comCasa ? 18 : 0;
     int xr = LADO / 2 - (lr + icone) / 2;
-    if (comCasa) iconeCasa(xr, y + 6, cor);
-    texto("Temperatura", xr + icone, y + 17, F13, cor);
+    if (comCasa) iconeCasa(xr, 258, cor);
+    texto("Temperatura", xr + icone, 269, F13, cor);
 
     int lc = largura(casa, FTempNoite);
     int lf = comCasa ? (int)fmaxf(largura("fora", F13), largura(fora, F22)) : 0;
     int x0 = LADO / 2 - (lc + (lf ? 22 + lf : 0)) / 2;
-    texto(casa, x0, y + 59, FTempNoite, cor);
+    texto(casa, x0, 311, FTempNoite, cor);
     if (lf) {
       int xf = x0 + lc + 22 + lf / 2;
-      texto("fora", xf, y + 36, F13, cor, textdatum_t::baseline_center);
-      texto(fora, xf, y + 59, F22, cor, textdatum_t::baseline_center);
+      texto("fora", xf, 288, F13, cor, textdatum_t::baseline_center);
+      texto(fora, xf, 311, F22, cor, textdatum_t::baseline_center);
     }
 
-    rodape(c, bateria, cor, cor);
+    // Bateria mais embaixo; com o aviso ao lado, a linha fica larga demais para descer.
+    rodape(c, bateria, cor, cor, (c.semSinal && bateria >= 0) ? 338 : 346);
   });
 }
 

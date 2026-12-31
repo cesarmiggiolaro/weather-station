@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera fontes_noite.h (hora de 116 px e temperatura de 44 px da tela da noite).
+"""Gera fontes_noite.h (hora de 126 px e temperatura de 44 px da tela da noite).
 
 Redimensiona os glifos da Inter que já estão em fontes.h, então não precisa
 da fonte instalada nem de bibliotecas extras. Uso: python3 ferramentas/gerar_fontes_noite.py
@@ -86,13 +86,13 @@ def vlw(glifos, tamanho):
 
 def main():
     f = carregar(RAIZ / "fontes.h")
-    hora = {c: apertar(redimensionar(f["fonte92"][c], 116 / 92), 2) for c in "0123456789:-"}
+    hora = {c: apertar(redimensionar(f["fonte92"][c], 126 / 92), 2) for c in "0123456789:-"}
     temp = {c: redimensionar(f["fonte92"][c], 44 / 92) for c in "0123456789-"}
     temp.update({c: redimensionar(f["fonte34"][c], 44 / 34) for c in ",°"})
     txt = ("// Fontes da tela da noite (Inter, licença SIL OFL 1.1 - https://rsms.me/inter/)\n"
            "// Gerado por ferramentas/gerar_fontes_noite.py a partir de fontes.h. Não edite.\n"
            "#pragma once\n#include <stdint.h>\n")
-    for nome, glifos, tam in (("fonteHoraNoite", hora, 116), ("fonteTempNoite", temp, 44)):
+    for nome, glifos, tam in (("fonteHoraNoite", hora, 126), ("fonteTempNoite", temp, 44)):
         b = vlw(glifos, tam)
         txt += f"\n// {tam}px - {len(b)} bytes\nstatic const uint8_t {nome}[] = {{\n"
         txt += "".join(",".join(map(str, b[i:i + 32])) + ",\n" for i in range(0, len(b), 32)) + "};\n"
