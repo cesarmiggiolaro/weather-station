@@ -10,7 +10,7 @@ Estação meteorológica com ESP32-S2 Mini e tela redonda de 2,1″ (360×360). 
 - Vento (velocidade e direção) e qualidade do ar (US AQI)
 - Nível da bateria e um aviso quando a última atualização falhou
 
-O brilho acompanha a hora: cheio de dia, 70% a partir das 18h, 40% a partir das 20h e o brilho de noite entre 22h e 6h.
+O brilho acompanha a hora: cheio de dia, 70% a partir das 18h, 40% a partir das 20h e o brilho de noite entre 22h e 6h. Nesse período da noite, a hora também fica num cinza escuro, para não iluminar o quarto.
 
 ## Peças
 
@@ -143,6 +143,7 @@ Estes ajustes não estão no modelo e já têm um valor padrão. Para mudar, acr
 | `MINUTOS_ENTRE_LEITURAS_SENSOR` | `30` | intervalo entre leituras do sensor |
 | `PIN_I2C_SDA`, `PIN_I2C_SCL` | `33`, `35` | pinos do sensor |
 | `HORA_BRILHO_70`, `HORA_BRILHO_40` | `18`, `20` | horas em que o brilho cai para 70% e 40% |
+| `COR_HORA_NOITE` | `0x5A6B82u` | cor da hora (0xRRGGBB) no período da noite; valores menores deixam mais escuro |
 | `MHZ_PROCESSADOR` | `80` | clock do ESP (80 MHz basta e gasta menos que 240) |
 | `POTENCIA_WIFI` | `WIFI_POWER_15dBm` | potência do Wi-Fi; com sinal fraco, tente `WIFI_POWER_17dBm` |
 | `PORCENTAGEM_RESERVA` | `5` | carga que o MAX17048 ainda indica quando a tela mostra 0% |
