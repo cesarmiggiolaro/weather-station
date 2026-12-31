@@ -15,15 +15,26 @@ ESTAÇÃO METEOROLÓGICA - ESP32-S2 Mini + tela redonda 2,1" (GC9B72)
    BL          GPIO 16
    SDO, TE     não ligar
 
-   Energia
-   - Placa de carga B+ / B-  ->  bateria + / -
-   - Placa de carga OUT+  ->  chave liga/desliga  ->  HT7333 pino 2 (VIN)
-   - HT7333 pino 3 (VOUT)  ->  pino 3V3 do S2 Mini
-   - HT7333 pino 1 (GND) e placa de carga OUT-  ->  GND
-     (ordem do HT7333 em SOT-89; confira na folha de dados do seu)
-   - 10 µF entre VIN e GND e 10 µF entre VOUT e GND, perto do HT7333
-   - 470 a 1000 µF entre 3V3 e GND, perto do ESP (perna - no GND)
-   - Medição: depois da chave e antes do HT7333, 100k -> GPIO 1 -> 100k -> GND
+   Energia (regulador HT7333, SOT-89)
+   Pinos do HT7333, com a escrita virada para você e as pernas para baixo:
+   1 = GND, 2 = VIN (é a mesma peça da aba de metal), 3 = VOUT.
+
+   - Placa de carga (TP4056) B+ / B-  ->  bateria + / -
+   - TP4056 OUT+  ->  chave liga/desliga  ->  HT7333 pino 2 (VIN)
+   - TP4056 OUT-  ->  HT7333 pino 1 (GND)  ->  GND do ESP
+   - HT7333 pino 3 (VOUT)  ->  pino 3V3 do ESP
+   - Capacitores: 10 uF entre VIN e GND; 10 uF entre VOUT e GND;
+     470 a 1000 uF eletrolítico entre 3V3 e GND (faixa "-" no GND).
+   - VBUS do ESP fica sem nada.
+   - Medição da bateria, um dos dois:
+     a) Módulo MAX17048 (recomendado): VIN -> 3V3, GND -> GND,
+        SDA -> GPIO 33, SCL -> GPIO 35 (os mesmos do sensor), INT e QStart soltos.
+        Furo "Bat" do verso -> TP4056 OUT+ (antes da chave);
+        furo "GND" do verso -> TP4056 OUT-. NUNCA no B- (anula a proteção).
+     b) Divisor: na entrada do HT7333 (depois da chave),
+        resistor -> GPIO 1 -> resistor igual -> GND (10k+10k ou 100k+100k)
+   - Antes de ligar o pino 3 no ESP, meça: tem que dar 3,3 V.
+   - Para gravar pelo USB do ESP, desligue a chave.
 
    Sensor AHT20 + BMP280 (opcional)
    VDD -> 3V3      (nunca 5 V: o BMP280 aguenta no máximo 3,6 V)
@@ -33,13 +44,7 @@ ESTAÇÃO METEOROLÓGICA - ESP32-S2 Mini + tela redonda 2,1" (GC9B72)
    Deixe o sensor fora da caixa ou longe do ESP e da tela, que esquentam
    e fazem a temperatura de casa marcar mais alto.
 
-   ANTES DE LIGAR
-   - Antes de ligar o fio do 3V3 no ESP, ligue a chave e meça o pino 3
-     do HT7333: tem que dar 3,3 V.
-   - NUNCA ligue a bateria (nem o OUT+ da placa de carga) no pino 3V3:
-     sempre passando pelo HT7333.
-   - USB do ESP só para gravar: desligue a chave antes de plugar o cabo.
-   - Para carregar a bateria, desligue a chave.
+   NUNCA ligue a bateria direto no pino 3V3: ela passa sempre pelo HT7333.
 
 2) IDE ARDUINO
 
@@ -60,9 +65,6 @@ ESTAÇÃO METEOROLÓGICA - ESP32-S2 Mini + tela redonda 2,1" (GC9B72)
      Se aparecer "(reiniciou: ...)" na última linha, o ESP reiniciou
      sozinho e o texto diz o motivo.
 
-   - "(reiniciou: queda de tensão)": o HT7333 não segurou um pico do
-     Wi-Fi. Confira o capacitor de 470 a 1000 µF perto do 3V3 e use fios
-     curtos entre o regulador e o ESP.
    - Imagem de lado ou de cabeça para baixo: mude ROTACAO (0 a 3).
    - Sol azul em vez de amarelo: troque ORDEM_RGB.
    - Cores em negativo: troque INVERTER_CORES.
@@ -71,7 +73,13 @@ ESTAÇÃO METEOROLÓGICA - ESP32-S2 Mini + tela redonda 2,1" (GC9B72)
    - Fica em "Iniciando..." e não sai disso: abra o Monitor Serial e
      veja a mensagem de erro.
    - Tela preta com luz acesa: confira SCL, SDA, DC, CS e RST.
-   - Não ligou o divisor da bateria: MEDIR_BATERIA = false.
+   - Não ligou o divisor nem o MAX17048: MEDIR_BATERIA = false.
+   - O Monitor Serial mostra no início se achou o MAX17048 ("MAX17048: ok").
+     Nas primeiras horas depois de ligar a bateria nele, a porcentagem
+     ainda pode se ajustar.
+   - "(reiniciou: queda de tensão)" ou "Sem Wi-Fi": o HT7333 está no limite
+     nos picos do Wi-Fi. Confira o capacitor grande no 3V3. Se for o sinal
+     fraco (roteador longe), suba POTENCIA_WIFI para WIFI_POWER_17dBm.
    - Temperatura de casa alta demais: ajuste AJUSTE_TEMPERATURA_CASA
      (ex.: -2.0f) ou afaste o sensor do ESP.
    - Mensagens de diagnóstico: Monitor Serial a 115200.

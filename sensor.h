@@ -7,9 +7,8 @@
 
 class SensoresCasa {
  public:
-  // Liga o I2C e procura os sensores. Devolve true se achou pelo menos um.
-  bool iniciar(int sda, int scl) {
-    Wire.begin(sda, scl, 100000);
+  // Procura os sensores (o Wire já tem que estar iniciado). Devolve true se achou pelo menos um.
+  bool iniciar() {
     _aht = iniciarAHT();
     _bmp = iniciarBMP(0x77) || iniciarBMP(0x76);
     return _aht || _bmp;
