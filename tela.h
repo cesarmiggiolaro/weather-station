@@ -7,6 +7,7 @@
 #include <time.h>
 #include "clima.h"
 #include "fontes.h"
+#include "fontes_noite.h"
 
 namespace tela {
 
@@ -37,7 +38,7 @@ struct Fonte {
   lgfx::VLWfont vlw;
   void abrir(const uint8_t* p, uint32_t n) { dados.set(p, n); vlw.loadFont(&dados); }
 };
-static Fonte F13, F17, F22, F34, F92;
+static Fonte F13, F17, F22, F34, F92, FHoraNoite, FTempNoite;
 
 static LGFX_Sprite faixa;            // faixa de 360 x ALT_FAIXA
 static LovyanGFX*  saida = nullptr;  // para onde as faixas são enviadas
@@ -50,6 +51,8 @@ inline bool iniciar(LovyanGFX* destino) {
   F22.abrir(fonte22, sizeof(fonte22));
   F34.abrir(fonte34, sizeof(fonte34));
   F92.abrir(fonte92, sizeof(fonte92));
+  FHoraNoite.abrir(fonteHoraNoite, sizeof(fonteHoraNoite));
+  FTempNoite.abrir(fonteTempNoite, sizeof(fonteTempNoite));
   faixa.setColorDepth(16);
   return faixa.createSprite(LADO, ALT_FAIXA) != nullptr;
 }
@@ -95,7 +98,7 @@ inline void fundo() {
 }
 inline void texto(const char* s, int x, int y, Fonte& f, uint32_t cor,
                   textdatum_t alinhamento = textdatum_t::baseline_left) {
-  if (y - OY < -20 || y - OY > ALT_FAIXA + 60) return;   // fora desta faixa
+  if (y - OY < -20 || y - OY > ALT_FAIXA + 100) return;   // fora desta faixa
   faixa.setFont(&f.vlw);
   faixa.setTextColor(cor);
   faixa.setTextDatum(alinhamento);
@@ -293,50 +296,82 @@ inline const char* estadoUV(float uv, uint32_t& cor) {
 
 // ---------- telas ----------
 
-// Tela principal. "agora" pode ser nullptr (hora ainda não sincronizada).
-// bateria: 0 a 100, ou -1 para não mostrar. corHora: cor dos números da hora.
-inline void principal(const Clima& c, const struct tm* agora, int bateria, uint32_t corHora = BRANCO) {
+// Partes comuns às telas do dia e da noite.
+
+// Cidade, no topo.
+inline void linhaCidade(const Clima& c, uint32_t cor) {
+  int lc = largura(c.cidade, F17);
+  int xc = LADO / 2 - (lc + 18) / 2;
+  iconeLocal(xc + 6, 30, cor);
+  texto(c.cidade, xc + 18, 38, F17, cor);
+}
+
+inline void linhaData(const struct tm* agora, uint32_t cor) {
   static const char* const DIAS[7]   = { "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb" };
   static const char* const MESES[12] = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
+  char b[48];
+  snprintf(b, sizeof(b), "%s, %d de %s", DIAS[agora->tm_wday % 7], agora->tm_mday, MESES[agora->tm_mon % 12]);
+  texto(b, LADO / 2, 62, F17, cor, textdatum_t::baseline_center);
+}
+
+// Tempo agora numa linha: ícone pequeno, descrição, máxima e mínima. y = linha de base do texto.
+inline void linhaTempo(const Clima& c, int y, uint32_t corDescricao, uint32_t corTemp) {
+  const char* desc = textoDoCodigo(c.codigo);
+  char b[16], smax[12], smin[12];
+  numero(b, sizeof(b), c.tmax, 0); snprintf(smax, sizeof(smax), "%s°", b);
+  numero(b, sizeof(b), c.tmin, 0); snprintf(smin, sizeof(smin), "%s°", b);
+  int ld = largura(desc, F17), lmax = largura(smax, F17), lmin = largura(smin, F17);
+  int total = 44 + ld + 16 + (12 + lmax) + 10 + (12 + lmin);
+  int x = LADO / 2 - total / 2;
+  iconeTempo(x + 20, y - 8, c.codigo, c.dia, 0.5f);
+  texto(desc, x + 44, y, F17, corDescricao);
+  x += 44 + ld + 16;
+  seta(x + 4, y - 6, true, VERMELHO);
+  texto(smax, x + 12, y, F17, corTemp);
+  x += 12 + lmax + 10;
+  seta(x + 4, y - 5, false, AZUL);
+  texto(smin, x + 12, y, F17, corTemp);
+}
+
+// Rodapé: bateria e aviso de conexão.
+inline void rodape(const Clima& c, int bateria, uint32_t corTexto, uint32_t corAviso) {
+  char bb[12] = "";
+  const char* aviso = c.semSinal ? "sem conexão" : "";
+  int la = aviso[0] ? largura(aviso, F13) : 0, lBat = 0;
+  if (bateria >= 0) {
+    snprintf(bb, sizeof(bb), "%d%%", bateria);
+    lBat = 26 + 5 + largura(bb, F13);
+  }
+  int totalRod = lBat + la + (lBat && la ? 10 : 0);
+  int xr = LADO / 2 - totalRod / 2;
+  if (lBat) {
+    iconeBateria(xr, 327, bateria);
+    texto(bb, xr + 31, 338, F13, corTexto);
+    xr += lBat + 10;
+  }
+  if (la) texto(aviso, xr, 338, F13, corAviso);
+}
+
+// Tela principal. "agora" pode ser nullptr (hora ainda não sincronizada).
+// bateria: 0 a 100, ou -1 para não mostrar.
+inline void principal(const Clima& c, const struct tm* agora, int bateria) {
   char b[48], b2[16];
 
   renderizar([&]() {
     fundo();
 
-    // cidade
-    int lc = largura(c.cidade, F17);
-    int xc = LADO / 2 - (lc + 18) / 2;
-    iconeLocal(xc + 6, 30, BRANCO);
-    texto(c.cidade, xc + 18, 38, F17, BRANCO);
+    linhaCidade(c, BRANCO);
 
     // data e hora (hora bem grande)
     if (agora) {
-      snprintf(b, sizeof(b), "%s, %d de %s", DIAS[agora->tm_wday % 7], agora->tm_mday, MESES[agora->tm_mon % 12]);
-      texto(b, LADO / 2, 62, F17, CLARO, textdatum_t::baseline_center);
+      linhaData(agora, CLARO);
       snprintf(b, sizeof(b), "%02d:%02d", agora->tm_hour, agora->tm_min);
     } else {
       snprintf(b, sizeof(b), "--:--");
     }
-    texto(b, LADO / 2, 140, F92, corHora, textdatum_t::baseline_center);
+    texto(b, LADO / 2, 140, F92, BRANCO, textdatum_t::baseline_center);
 
-    // tempo agora numa linha: ícone pequeno, descrição, máxima e mínima
-    {
-      const char* desc = textoDoCodigo(c.codigo);
-      char smax[12], smin[12];
-      numero(b2, sizeof(b2), c.tmax, 0); snprintf(smax, sizeof(smax), "%s°", b2);
-      numero(b2, sizeof(b2), c.tmin, 0); snprintf(smin, sizeof(smin), "%s°", b2);
-      int ld = largura(desc, F17), lmax = largura(smax, F17), lmin = largura(smin, F17);
-      int total = 44 + ld + 16 + (12 + lmax) + 10 + (12 + lmin);
-      int x = LADO / 2 - total / 2;
-      iconeTempo(x + 20, 161, c.codigo, c.dia, 0.5f);
-      texto(desc, x + 44, 169, F17, CLARO);
-      x += 44 + ld + 16;
-      seta(x + 4, 163, true, VERMELHO);
-      texto(smax, x + 12, 169, F17, BRANCO);
-      x += 12 + lmax + 10;
-      seta(x + 4, 164, false, AZUL);
-      texto(smin, x + 12, 169, F17, BRANCO);
-    }
+    linhaTempo(c, 169, CLARO, BRANCO);
 
     // primeira linha: temperatura e umidade (casa em destaque, fora menor)
     bool casaT = !isnan(c.casaTemp), casaU = !isnan(c.casaUmid);
@@ -364,22 +399,46 @@ inline void principal(const Clima& c, const struct tm* agora, int bateria, uint3
     if (c.aqi >= 0) snprintf(b, sizeof(b), "%d", c.aqi); else snprintf(b, sizeof(b), "--");
     cartaoValor(182, 258, 110, 60, "Qualid. do ar", IC_GOTA_VERDE, b, "", e, cor);
 
-    // rodapé: bateria e aviso de conexão
-    char bb[12] = "";
-    const char* aviso = c.semSinal ? "sem conexão" : "";
-    int la = aviso[0] ? largura(aviso, F13) : 0, lBat = 0;
-    if (bateria >= 0) {
-      snprintf(bb, sizeof(bb), "%d%%", bateria);
-      lBat = 26 + 5 + largura(bb, F13);
+    rodape(c, bateria, CLARO, LARANJA);
+  });
+}
+
+// Tela da noite: hora maior, previsão e só a temperatura, com os textos na cor "cor" (escura).
+inline void principalNoite(const Clima& c, const struct tm* agora, int bateria, uint32_t cor) {
+  char b[16], casa[16], fora[16];
+  bool comCasa = !isnan(c.casaTemp);
+  numero(b, sizeof(b), comCasa ? c.casaTemp : c.temp, 1);
+  snprintf(casa, sizeof(casa), "%s°", b);
+  numero(b, sizeof(b), c.temp, 1);
+  snprintf(fora, sizeof(fora), "%s°", b);
+  snprintf(b, sizeof(b), "%02d:%02d", agora->tm_hour, agora->tm_min);
+
+  renderizar([&]() {
+    fundo();
+    linhaCidade(c, cor);
+    linhaData(agora, cor);
+    texto(b, LADO / 2, 182, FHoraNoite, cor, textdatum_t::baseline_center);
+    linhaTempo(c, 235, cor, cor);
+
+    // cartão da temperatura: casa em destaque e fora menor (sem sensor, só a de fora)
+    const int x = 68, y = 252, w = 224, h = 68;
+    cartao(x, y, w, h);
+    int lr = largura("Temperatura", F13), icone = comCasa ? 18 : 0;
+    int xr = LADO / 2 - (lr + icone) / 2;
+    if (comCasa) iconeCasa(xr, y + 6, cor);
+    texto("Temperatura", xr + icone, y + 17, F13, cor);
+
+    int lc = largura(casa, FTempNoite);
+    int lf = comCasa ? (int)fmaxf(largura("fora", F13), largura(fora, F22)) : 0;
+    int x0 = LADO / 2 - (lc + (lf ? 22 + lf : 0)) / 2;
+    texto(casa, x0, y + 59, FTempNoite, cor);
+    if (lf) {
+      int xf = x0 + lc + 22 + lf / 2;
+      texto("fora", xf, y + 36, F13, cor, textdatum_t::baseline_center);
+      texto(fora, xf, y + 59, F22, cor, textdatum_t::baseline_center);
     }
-    int totalRod = lBat + la + (lBat && la ? 10 : 0);
-    int xr = LADO / 2 - totalRod / 2;
-    if (lBat) {
-      iconeBateria(xr, 327, bateria);
-      texto(bb, xr + 31, 338, F13, CLARO);
-      xr += lBat + 10;
-    }
-    if (la) texto(aviso, xr, 338, F13, LARANJA);
+
+    rodape(c, bateria, cor, cor);
   });
 }
 
