@@ -29,7 +29,7 @@ const bool ORDEM_RGB      = true;    // mude se vermelho e azul aparecerem troca
 const uint32_t VELOCIDADE_SPI = 10000000;   // 10 MHz foi testado na placa; com fios curtos pode tentar 20000000
 
 const uint8_t BRILHO_DIA   = 200;    // 0 a 255
-const uint8_t BRILHO_NOITE = 50;
+const uint8_t BRILHO_NOITE = 35;
 const int HORA_INICIO_NOITE = 22;
 const int HORA_FIM_NOITE    = 6;
 
