@@ -10,7 +10,7 @@ Estação meteorológica com ESP32-S2 Mini e tela redonda de 2,1″ (360×360). 
 - Vento (velocidade e direção) e qualidade do ar (US AQI)
 - Nível da bateria e um aviso quando a última atualização falhou
 
-O brilho acompanha a hora: cheio de dia, 70% a partir das 18h, 40% a partir das 20h e o brilho de noite entre 22h e 6h. Nesse período, a tela também muda: a hora fica maior, embaixo aparece só a temperatura (de casa em destaque e a de fora menor), sem umidade, vento e qualidade do ar, e os textos ficam num cinza escuro, para não iluminar o quarto.
+O brilho acompanha a hora: cheio de dia, 70% a partir das 18h, 40% a partir das 20h e o brilho de noite entre 22h e 6h. Nesse período, a tela também muda: a previsão vai para cima da hora, a hora fica maior e embaixo aparece só a temperatura (de casa em destaque e a de fora menor), sem umidade, vento e qualidade do ar, e os textos ficam num cinza escuro, para não iluminar o quarto.
 
 ## Peças
 
