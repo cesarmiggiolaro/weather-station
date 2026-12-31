@@ -24,7 +24,8 @@ O brilho acompanha a hora: cheio de dia, 70% a partir das 18h, 40% a partir das 
 | Regulador HT7333 (3,3 V, SOT-89) | baixa a tensão da bateria para os 3,3 V do ESP e da tela |
 | 2 capacitores de 10 µF | entrada e saída do HT7333 |
 | 1 capacitor de 470 a 1000 µF | segura os picos de consumo do Wi-Fi no 3V3 |
-| 2 resistores de 100 kΩ | medição da bateria |
+| Módulo MAX17048 (recomendado) | medição da bateria pelo I2C |
+| 2 resistores de 100 kΩ | medição da bateria, se não usar o MAX17048 |
 | Sensor AHT20 + BMP280 (opcional) | temperatura, umidade e pressão de casa |
 
 ## Ligações
@@ -53,7 +54,9 @@ O HT7333 transforma os 3,0 a 4,2 V da bateria nos 3,3 V que entram direto no pin
 - HT7333 pino 1 (GND) e placa de carga OUT− → GND
 - 10 µF entre VIN e GND e 10 µF entre VOUT e GND, perto do HT7333
 - 470 a 1000 µF entre 3V3 e GND, perto do ESP (perna negativa no GND)
-- Medição da bateria: depois da chave e antes do HT7333, 100 kΩ → GPIO 1 → 100 kΩ → GND
+- Medição da bateria, uma das duas:
+  - **MAX17048 (recomendado):** VIN → 3V3, GND → GND, SDA → GPIO 33, SCL → GPIO 35 (os mesmos do sensor). Furo "Bat" do verso → placa de carga OUT+, antes da chave. Furo "GND" do verso → OUT−, **nunca** no B−, que anula a proteção.
+  - **Divisor:** depois da chave e antes do HT7333, 100 kΩ → GPIO 1 → 100 kΩ → GND
 
 A ordem 1 GND, 2 VIN, 3 VOUT é a do HT7333 em SOT-89. Confira na folha de dados do seu.
 
@@ -88,6 +91,18 @@ Deixe o sensor fora da caixa ou longe do ESP e da tela. Os dois esquentam e faze
 
 As mensagens de diagnóstico saem no Monitor Serial a 115200.
 
+### Pelo VSCode ou terminal (macOS)
+
+Com o suporte esp32, as bibliotecas e o `config.h` prontos (passos 1 a 3), não precisa abrir a IDE:
+
+```bash
+./esp.sh compilar
+./esp.sh gravar
+./esp.sh monitor
+```
+
+No VSCode, **Cmd+Shift+B** compila. Gravar e monitorar ficam em **Terminal → Run Task**.
+
 ## Configuração
 
 O `config.h` guarda o nome e a senha do Wi-Fi, por isso não vai para o repositório (está no `.gitignore`). Copie o modelo e preencha `WIFI_NOME`, `WIFI_SENHA`, `CIDADE` e `PAIS`:
@@ -110,7 +125,7 @@ Nas atualizações do firmware, mantenha o seu `config.h`.
 | `VELOCIDADE_SPI` | velocidade da tela (10 MHz testado; com fios curtos dá para tentar 20 MHz) |
 | `BRILHO_DIA`, `BRILHO_NOITE` | brilho de 0 a 255 |
 | `HORA_INICIO_NOITE`, `HORA_FIM_NOITE` | período do brilho de noite |
-| `MEDIR_BATERIA` | `false` se você não ligou o divisor da bateria |
+| `MEDIR_BATERIA` | `false` se você não ligou o divisor (o MAX17048 é detectado sozinho) |
 | `PIN_BATERIA`, `DIVISOR_BATERIA` | pino e proporção do divisor (`2.0f` para dois resistores iguais) |
 | `BATERIA_MINIMA` | abaixo desta tensão a estação desliga e acorda a cada 10 min para medir de novo |
 
@@ -129,6 +144,8 @@ Estes ajustes não estão no modelo e já têm um valor padrão. Para mudar, acr
 | `PIN_I2C_SDA`, `PIN_I2C_SCL` | `33`, `35` | pinos do sensor |
 | `HORA_BRILHO_70`, `HORA_BRILHO_40` | `18`, `20` | horas em que o brilho cai para 70% e 40% |
 | `MHZ_PROCESSADOR` | `80` | clock do ESP (80 MHz basta e gasta menos que 240) |
+| `POTENCIA_WIFI` | `WIFI_POWER_15dBm` | potência do Wi-Fi; com sinal fraco, tente `WIFI_POWER_17dBm` |
+| `PORCENTAGEM_RESERVA` | `5` | carga que o MAX17048 ainda indica quando a tela mostra 0% |
 
 ## Se algo sair diferente
 
@@ -157,6 +174,8 @@ Ao ligar, a tela mostra a etapa em que está: "Conectando ao Wi-Fi", "Procurando
 | `clima.h` | leitura das respostas do Open-Meteo e textos do tempo |
 | `tela.h` | desenho da tela, feito em faixas para não piscar e não precisar de PSRAM |
 | `sensor.h` | leitura do AHT20 e do BMP280 direto pelo I2C, sem bibliotecas extras |
+| `medidor.h` | leitura do MAX17048 direto pelo I2C, sem bibliotecas extras |
+| `esp.sh` | compila, grava e abre o monitor serial |
 | `fontes.h` | fonte Inter embutida (gerado automaticamente) |
 | `LEIA-ME.txt` | guia de montagem em texto simples |
 
