@@ -315,28 +315,29 @@ inline void linhaData(const struct tm* agora, uint32_t cor) {
 }
 
 // Tempo agora numa linha: ícone pequeno, descrição, máxima e mínima. y = linha de base do texto.
-// Se a linha passar de "maximo" pixels, a descrição usa a fonte menor.
+// Se a linha passar de "maximo" pixels, a descrição usa a fonte menor e os espaços encolhem.
 inline void linhaTempo(const Clima& c, int y, uint32_t corDescricao, uint32_t corTemp, int maximo = LADO) {
   const char* desc = textoDoCodigo(c.codigo);
   char b[16], smax[12], smin[12];
   numero(b, sizeof(b), c.tmax, 0); snprintf(smax, sizeof(smax), "%s°", b);
   numero(b, sizeof(b), c.tmin, 0); snprintf(smin, sizeof(smin), "%s°", b);
   int ld = largura(desc, F17), lmax = largura(smax, F17), lmin = largura(smin, F17);
-  int total = 44 + ld + 16 + (12 + lmax) + 10 + (12 + lmin);
+  int icone = 44, vaoTemp = 16, vaoMin = 10;
+  int total = icone + ld + vaoTemp + (12 + lmax) + vaoMin + (12 + lmin);
   Fonte* fonteDesc = &F17;
   if (total > maximo) {
     fonteDesc = &F13;
-    total -= ld;
     ld = largura(desc, F13);
-    total += ld;
+    icone = 40; vaoTemp = 10; vaoMin = 6;
+    total = icone + ld + vaoTemp + (12 + lmax) + vaoMin + (12 + lmin);
   }
   int x = LADO / 2 - total / 2;
   iconeTempo(x + 20, y - 8, c.codigo, c.dia, 0.5f);
-  texto(desc, x + 44, y, *fonteDesc, corDescricao);
-  x += 44 + ld + 16;
+  texto(desc, x + icone, y, *fonteDesc, corDescricao);
+  x += icone + ld + vaoTemp;
   seta(x + 4, y - 6, true, VERMELHO);
   texto(smax, x + 12, y, F17, corTemp);
-  x += 12 + lmax + 10;
+  x += 12 + lmax + vaoMin;
   seta(x + 4, y - 5, false, AZUL);
   texto(smin, x + 12, y, F17, corTemp);
 }
@@ -425,8 +426,8 @@ inline void principalNoite(const Clima& c, const struct tm* agora, int bateria, 
     fundo();
     linhaCidade(c, cor);
     linhaData(agora, cor);
-    linhaTempo(c, 100, cor, cor, 295);   // lá em cima o círculo é mais estreito
-    texto(b, LADO / 2, 240, FHoraNoite, cor, textdatum_t::baseline_center);
+    linhaTempo(c, 86, cor, cor, 280);   // 24 px abaixo da data, como a data da cidade; lá em cima o círculo é mais estreito
+    texto(b, LADO / 2, 218, FHoraNoite, cor, textdatum_t::baseline_center);   // 40 px livres acima e abaixo
 
     // temperatura, sem fundo: casa em destaque e fora menor (sem sensor, só a de fora)
     int lr = largura("Temperatura", F13), icone = comCasa ? 18 : 0;
