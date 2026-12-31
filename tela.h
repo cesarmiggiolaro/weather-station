@@ -294,8 +294,8 @@ inline const char* estadoUV(float uv, uint32_t& cor) {
 // ---------- telas ----------
 
 // Tela principal. "agora" pode ser nullptr (hora ainda não sincronizada).
-// bateria: 0 a 100, ou -1 para não mostrar.
-inline void principal(const Clima& c, const struct tm* agora, int bateria) {
+// bateria: 0 a 100, ou -1 para não mostrar. corHora: cor dos números da hora.
+inline void principal(const Clima& c, const struct tm* agora, int bateria, uint32_t corHora = BRANCO) {
   static const char* const DIAS[7]   = { "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb" };
   static const char* const MESES[12] = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
   char b[48], b2[16];
@@ -317,7 +317,7 @@ inline void principal(const Clima& c, const struct tm* agora, int bateria) {
     } else {
       snprintf(b, sizeof(b), "--:--");
     }
-    texto(b, LADO / 2, 140, F92, BRANCO, textdatum_t::baseline_center);
+    texto(b, LADO / 2, 140, F92, corHora, textdatum_t::baseline_center);
 
     // tempo agora numa linha: ícone pequeno, descrição, máxima e mínima
     {
